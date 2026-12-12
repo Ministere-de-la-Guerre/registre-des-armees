@@ -48,8 +48,6 @@ import { combatPool, offeredCombatKeys, offeredStaffKeys, rotationApplies, staff
 import { LEGACY_TOW_MAX_SOURCE_CORPS, isCardOverCorpsCeiling, towCorpsCeiling } from "../state/towRoll";
 import { compareTowSourceCorpsIds, isTowFactionKey, towBrigadeLabel } from "../domain/tow";
 import { towCorpsFullNameMap } from "../domain/towCorpsNames";
-import { buggedUniformKey } from "../domain/buggedUniforms";
-import { BuggedUniformModal } from "./BuggedUniformModal";
 import { GeneralSwapModal } from "./GeneralSwapModal";
 import { RotationModal } from "./RotationModal";
 import { TowRollModal } from "./TowRollModal";
@@ -130,11 +128,6 @@ export function Builder({
   // it stays primed, a tap adds it (rather than re-peeking); tapping a different unit
   // moves the priming. Always null on desktop, which adds on the first click.
   const [primedKey, setPrimedKey] = useState<string | null>(null);
-  // Bugged-uniform advisory: the card whose warning popup is currently open, and
-  // the set of regiment keys already warned about (so re-adding copies of the same
-  // 23e léger doesn't re-pop the modal). Both reset when the roster changes.
-  const [buggedWarning, setBuggedWarning] = useState<UnitCard | null>(null);
-  const [warnedBugged, setWarnedBugged] = useState<Set<string>>(() => new Set());
   // The selected copy whose combat-general chooser is open (★ badge in the tray).
   const [swapInstanceId, setSwapInstanceId] = useState<string | null>(null);
   // "Suggest units" sheet (features/pickRates). Plain component state, never persisted.
@@ -219,8 +212,6 @@ export function Builder({
     setHovered(null);
     setPeek(null);
     setPrimedKey(null);
-    setBuggedWarning(null);
-    setWarnedBugged(new Set());
     setSwapInstanceId(null);
     setTowRollOpen(false);
     setTowGenerateOpen(false);
@@ -370,15 +361,6 @@ export function Builder({
   // in the build beyond the first 4 rolled, or adding it would open a 5th corps.
   const isOverCorps = (card: UnitCard) => (towBuild ? isCardOverCorpsCeiling(card, towBuild) : false);
 
-  // Pop the bugged-uniform advisory the first time a copy of one of the affected
-  // 23e léger regiments (see domain/buggedUniforms) is added to this build.
-  const maybeWarnBugged = (card: UnitCard) => {
-    const key = buggedUniformKey(card);
-    if (!key || warnedBugged.has(key)) return;
-    setWarnedBugged((s) => new Set(s).add(key));
-    setBuggedWarning(card);
-  };
-
   const tryAdd = (card: UnitCard) => {
     const reason = blockReasons.get(card.unitKey);
     if (reason) {
@@ -386,7 +368,6 @@ export function Builder({
       return;
     }
     setBuild((b) => ({ ...b, instances: [...b.instances, { id: makeInstanceId(), unitKey: card.unitKey }] }));
-    maybeWarnBugged(card);
   };
 
   const removeInstance = (id: string) =>
@@ -585,8 +566,6 @@ export function Builder({
     setBuild((b) => swapInstanceUnit(b, instanceId, unitKey));
     setSwapInstanceId(null);
     if (!card) return;
-    // The general variant carries the same (bugged) uniform as the unit it leads.
-    maybeWarnBugged(card);
     setMessage(
       card.isGeneral && card.generalKind === "combat"
         ? `${card.name} now leads this unit.`
@@ -974,14 +953,12 @@ export function Builder({
         ? `Added ${n} unit${n === 1 ? "" : "s"} from ${label}.`
         : `Added ${n} of ${fill.wanted} from ${label} — ${fill.blockedReasons.join(" ")}`,
     );
-    const bugged = fill.added.find((c) => buggedUniformKey(c));
-    if (bugged) maybeWarnBugged(bugged);
   };
 
   // Any open modal takes over from the stat cards: the touch peek (which sits above
   // the modal layer) is dismissed with its prime, and the hover card is dropped.
   const modalOpen =
-    !!detail || !!buggedWarning || !!swapInstanceId || rotationOpen || towRollOpen || towGenerateOpen || optimiseOpen;
+    !!detail || !!swapInstanceId || rotationOpen || towRollOpen || towGenerateOpen || optimiseOpen;
   useEffect(() => {
     if (!modalOpen) return;
     dismissPeek();
@@ -1387,9 +1364,6 @@ export function Builder({
       )}
       {towGenerateOpen && (
         <TowGenerateModal roster={roster} index={index} build={build} onClose={() => setTowGenerateOpen(false)} />
-      )}
-      {buggedWarning && (
-        <BuggedUniformModal card={buggedWarning} onClose={() => setBuggedWarning(null)} />
       )}
       {message && <div className="toast" role="status">{message}</div>}
       {pendingShare && (
