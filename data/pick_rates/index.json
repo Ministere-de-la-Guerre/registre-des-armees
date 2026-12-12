@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "defaultSeason": "season-10",
+  "defaultSeason": "season-11",
   "seasons": [
     {
       "id": "all-seasons",
       "label": "All seasons",
       "patch": "NTW3 1.3.0 (Build 2081)",
-      "modVersion": "v9.6",
-      "battles": 596,
-      "armies": 4716,
-      "players": 353,
+      "modVersion": "v9.6.x",
+      "battles": 759,
+      "armies": 6020,
+      "players": 428,
       "corpsWithData": 217,
       "corpsInScope": 238,
-      "recorded": "Nov 2025 – Aug 2026",
+      "recorded": "Nov 2025 – Dec 2026",
       "file": "all-seasons.json"
     },
     {
@@ -53,6 +53,19 @@
       "corpsInScope": 238,
       "recorded": "Jun – Aug 2026",
       "file": "season-10.json"
+    },
+    {
+      "id": "season-11",
+      "label": "Season 11",
+      "patch": "NTW3 1.3.0 (Build 2081)",
+      "modVersion": "v9.6.1",
+      "battles": 163,
+      "armies": 1304,
+      "players": 159,
+      "corpsWithData": 191,
+      "corpsInScope": 238,
+      "recorded": "Oct – Dec 2026",
+      "file": "season-11.json"
     }
   ]
 }
