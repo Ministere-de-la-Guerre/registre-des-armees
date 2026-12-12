@@ -14,7 +14,7 @@ export function PickRatesMenu({ pickRates }: { pickRates: PickRatesApi }) {
 
   const seasons = pickRates.index?.seasons ?? [];
   const current = seasons.find((s) => s.id === pickRates.seasonId) ?? null;
-  // Every season so far was played on one release; say it once rather than per row.
+  // When every season was played on one release, say it once rather than per row.
   const versions = new Set(seasons.map(seasonVersion));
   const sharedVersion = versions.size === 1 ? seasonVersion(seasons[0]) : null;
 

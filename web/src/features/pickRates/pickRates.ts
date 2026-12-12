@@ -40,11 +40,13 @@ export function corpsPickRates(season: PickRateSeason | null, factionKey: string
 /** Whether the corpus was computed against the same unit roster the app is showing.
  *  When it wasn't, a missing unit might simply be newer than the corpus, so its
  *  absence cannot be read as "never picked". A season with no stamp (the loader
- *  turns a missing or malformed one into {}) proves nothing, so it never matches. */
+ *  turns a missing or malformed one into {}) proves nothing, so it never matches.
+ *  schemaVersion is skipped: it is the shape of the app's JSON, not the roster, and
+ *  comparing it made every season look outdated when v2.3.0 bumped it. */
 export function rosterMatches(season: PickRateSeason | null, appVersion: Record<string, number> | null): boolean {
   if (!season?.unitDataVersion || !appVersion) return false;
   const a = season.unitDataVersion;
-  const keys = Object.keys(a);
+  const keys = Object.keys(a).filter((k) => k !== "schemaVersion");
   return keys.length > 0 && keys.every((k) => a[k] === appVersion[k]);
 }
 

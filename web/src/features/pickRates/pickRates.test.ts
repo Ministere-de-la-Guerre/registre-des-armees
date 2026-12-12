@@ -201,6 +201,14 @@ describe("rosterMatches", () => {
     expect(rate).toEqual({ kind: "unknown" });
   });
 
+  it("ignores the JSON schema version, which can change while the roster does not", () => {
+    const stamped = { ...season, unitDataVersion: { ...season.unitDataVersion, schemaVersion: 1 } };
+    expect(rosterMatches(stamped, { schemaVersion: 4, totalSourceRows: 25668, factionCount: 297 })).toBe(true);
+    expect(rosterMatches(stamped, { schemaVersion: 1, totalSourceRows: 25669, factionCount: 297 })).toBe(false);
+    // A stamp with nothing but the schema version says nothing about the roster.
+    expect(rosterMatches({ ...season, unitDataVersion: { schemaVersion: 4 } }, { schemaVersion: 4 })).toBe(false);
+  });
+
   it("ignores extra keys the app's version stamp may gain later", () => {
     expect(rosterMatches(season, { totalSourceRows: 25668, factionCount: 297, corpsListed: 297 })).toBe(true);
   });
