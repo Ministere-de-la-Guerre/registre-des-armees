@@ -19,6 +19,8 @@ import {
   type UnitAbilities,
   type UnitCard,
   type UnitStats,
+  type UnitStatsVariant,
+  type VariantStats,
 } from "../domain/types";
 import {
   compareTowSourceCorpsIds,
@@ -55,6 +57,23 @@ function normalizeStats(raw: Record<string, unknown> | undefined): UnitStats {
     meleeDefense: num(s.meleeDefense),
     chargeBonus: num(s.chargeBonus),
   };
+}
+
+/** Both numbers or nothing: half a pair would mix standard and variant stats on one card. */
+function normalizeVariantStats(raw: unknown): VariantStats | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const accuracy = num(r.accuracy);
+  const reloadSkill = num(r.reloadSkill);
+  return accuracy === null || reloadSkill === null ? null : { accuracy, reloadSkill };
+}
+
+function normalizeUnitStatsVariant(raw: unknown): UnitStatsVariant | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const id = str(r.id);
+  const label = str(r.label);
+  return id && label ? { id, label } : null;
 }
 
 function normalizeAbilities(raw: Record<string, unknown> | undefined): UnitAbilities {
@@ -153,6 +172,7 @@ export function normalizeCard(raw: Record<string, unknown>): UnitCard | null {
     commandStarStrip: strOrNull(raw.commandStarStrip),
     guerrillaBadge: strOrNull(raw.guerrillaBadge),
     stats: normalizeStats(raw.stats as Record<string, unknown>),
+    variantStats: normalizeVariantStats(raw.variantStats),
     abilities: normalizeAbilities(raw.abilities as Record<string, unknown>),
     optimiserValue: normalizeOptimiserValue(raw.optimiserValue),
   };
@@ -218,7 +238,7 @@ function normalizeCorpsIndex(raw: unknown): CorpsIndex {
     });
     return { side: str(so.side), theatres };
   });
-  return { schemaVersion: num(r.schemaVersion) ?? 0, sides };
+  return { schemaVersion: num(r.schemaVersion) ?? 0, sides, unitStatsVariant: normalizeUnitStatsVariant(r.unitStatsVariant) };
 }
 
 export async function loadCorpsIndex(): Promise<CorpsIndex> {

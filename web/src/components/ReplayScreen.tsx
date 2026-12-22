@@ -26,6 +26,7 @@ import {
 } from "../state/replayBuild";
 import { planFromReplayArmies } from "../state/replayPlan";
 import { MAX_BUILD_COST } from "../rules/rules";
+import { type UnitStatsChoice, applyUnitStats } from "../state/unitStats";
 import { useConfirm } from "./useConfirm";
 import { Medallion } from "./Medallion";
 import { NamePromptModal } from "./NamePromptModal";
@@ -66,7 +67,10 @@ export function ReplayScreen({
   onOpenInBuilder,
   planIsEmpty,
   onSendToPlanner,
+  unitStats = "standard",
 }: {
+  /** Which stats the armies are shown with; the session keeps the rosters as loaded. */
+  unitStats?: UnitStatsChoice;
   corpsIndex: CorpsIndex | null;
   session: ReplaySession;
   onSessionChange: Dispatch<SetStateAction<ReplaySession>>;
@@ -157,7 +161,8 @@ export function ReplayScreen({
   const teamKeys = useMemo(() => teamKeysByFaction(corpsIndex), [corpsIndex]);
   const views: ArmyView[] = useMemo(() => {
     return (battle?.armies ?? []).map((army) => {
-      const roster = rosters.get(army.factionKey) ?? null;
+      const loaded = rosters.get(army.factionKey);
+      const roster = loaded ? applyUnitStats(loaded, unitStats) : null;
       const resolved = roster ? resolveReplayArmy(army, roster) : null;
       return {
         army,
@@ -168,7 +173,7 @@ export function ReplayScreen({
         missingKeys: resolved?.missingKeys ?? [],
       };
     });
-  }, [battle, rosters, entryByKey]);
+  }, [battle, rosters, entryByKey, unitStats]);
 
   const active = activeIndex === null ? (views[0] ?? null) : (views[activeIndex] ?? views[0] ?? null);
 

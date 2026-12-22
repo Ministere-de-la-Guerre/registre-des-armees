@@ -1,12 +1,22 @@
-// Settings: the colour palette, and the opt-out for anonymous usage counting.
+// Settings: the colour palette, the unit stats shown, and the opt-out for anonymous usage counting.
 import { useState } from "react";
 import { hasPrivacySignal, isOptedOut, setOptedOut, siteCode } from "../analytics";
+import type { UnitStatsVariant } from "../domain/types";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "../state/theme";
+import { saveUnitStats, useUnitStatsChoice } from "../state/unitStats";
 
 /** README "Privacy" — opens in the browser (Electron hands it to shell.openExternal). */
 const PRIVACY_URL = "https://github.com/Ministere-de-la-Guerre/registre-des-armees#privacy";
 
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
+export function SettingsPanel({
+  onClose,
+  unitStatsVariant = null,
+}: {
+  onClose: () => void;
+  /** The dataset's alternative unit stats; without one there is nothing to choose. */
+  unitStatsVariant?: UnitStatsVariant | null;
+}) {
+  const unitStats = useUnitStatsChoice();
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
   const [counting, setCounting] = useState(() => !isOptedOut());
   const [countingUnsaved, setCountingUnsaved] = useState(false);
@@ -55,6 +65,28 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             Saved on this device only. The installed-app (home screen) icon is blue whichever palette you pick; the
             browser tab icon follows the palette.
           </p>
+          {unitStatsVariant && (
+            <>
+              <div className="section-title">Unit stats</div>
+              <div role="radiogroup" aria-label="Unit stats">
+                {(["standard", "variant"] as const).map((choice) => (
+                  <label key={choice} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+                    <input
+                      type="radio"
+                      name="unit-stats"
+                      checked={unitStats === choice}
+                      onChange={() => saveUnitStats(choice)}
+                    />
+                    {choice === "standard" ? "NTW3 9.6.1" : `NTW3 9.6.1 + ${unitStatsVariant.label}`}
+                  </label>
+                ))}
+              </div>
+              <p className="rot-note">
+                Shows the accuracy and reload of the Musket Bug patch&apos;s rebalanced units. Costs and everything else
+                are the same. Saved on this device only.
+              </p>
+            </>
+          )}
           {siteCode() && (
             <>
               <div className="section-title">Usage statistics</div>

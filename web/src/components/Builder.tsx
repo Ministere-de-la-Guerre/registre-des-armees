@@ -33,6 +33,7 @@ import {
 import { type FilterState, defaultFilters, isFilterActive, isHiddenByGeneralSwitch, matchesCard } from "../state/filters";
 import { combinedTowLayout, orderBrigadeCards } from "../state/ordering";
 import { type BuildConfig, type CurrentBuild, type LoadResult, type SavedBuild, isDirty, resolveSavedBuild } from "../state/saves";
+import { type UnitStatsChoice, applyUnitStats } from "../state/unitStats";
 import { BottomTray } from "./BottomTray";
 import { BuilderGrid, type DivisionGroup, type GroupMeta, type MedallionHandlers } from "./BuilderGrid";
 import { DetailsPanel } from "./DetailsPanel";
@@ -89,14 +90,18 @@ function allTowSourceCorpsIds(cards: readonly UnitCard[]): string[] {
 }
 
 export function Builder({
-  roster,
+  roster: loadedRoster,
+  unitStats = "standard",
   postFlag,
   onBack,
   initialSaved = null,
   onBuildChange,
   context,
 }: {
+  /** The roster as loaded (standard stats). A new object here reseeds the builder. */
   roster: FactionRoster;
+  /** Which stats to show. Switching it must not touch the build, filters or undo. */
+  unitStats?: UnitStatsChoice;
   postFlag: string | null;
   onBack: () => void;
   /** Seed the build with an already-assembled army (e.g. one imported from a
@@ -111,6 +116,7 @@ export function Builder({
    *  imported-from-replay wording with the host's own (e.g. "Army 2 of Plan"). */
   context?: { backLabel: string; label: string };
 }) {
+  const roster = useMemo(() => applyUnitStats(loadedRoster, unitStats), [loadedRoster, unitStats]);
   const index = useMemo(() => indexRoster(roster), [roster]);
   const [build, setBuild] = useState<BuildState>(emptyBuild);
   const [filters, setFilters] = useState<FilterState>(() => defaultFiltersFor(roster.factionKey));
@@ -193,12 +199,13 @@ export function Builder({
   useEffect(() => {
     // A seeded army (imported from a replay) resolves through the same path as a
     // loaded save, so unknown keys drop out and get reported the same way.
-    const seed = initialSaved?.factionKey === roster.factionKey ? initialSaved : null;
-    const seeded = seed ? resolveSavedBuild(seed, roster) : null;
+    // Reads and depends on the roster as loaded, never the shown one: a stats switch is not a new army.
+    const seed = initialSaved?.factionKey === loadedRoster.factionKey ? initialSaved : null;
+    const seeded = seed ? resolveSavedBuild(seed, loadedRoster) : null;
     const initialBuild = seeded ? seeded.build : emptyBuild();
     pendingSeed.current = initialBuild;
     setBuild(initialBuild);
-    setFilters(defaultFiltersFor(roster.factionKey));
+    setFilters(defaultFiltersFor(loadedRoster.factionKey));
     setLoadedSaved(null);
     const skipped = seeded?.missingKeys.length ? ` — ${seeded.missingKeys.length} unknown unit(s) skipped` : "";
     const host = hostRef.current.context;
@@ -224,8 +231,8 @@ export function Builder({
     setLocateFlash(null);
     // Enable every source corps by default (the combined view pools them all;
     // >4 is over the game's roll size, which the header banner flags).
-    setEnabledCorps(isTowFactionKey(roster.factionKey) ? new Set(allTowSourceCorpsIds(roster.cards)) : null);
-  }, [roster, initialSaved]);
+    setEnabledCorps(isTowFactionKey(loadedRoster.factionKey) ? new Set(allTowSourceCorpsIds(loadedRoster.cards)) : null);
+  }, [loadedRoster, initialSaved]);
 
   // Any number of corps may be enabled; enabling more than the game rolls at once
   // is allowed but flagged with a non-blocking warning (here and in the popup).
@@ -1348,6 +1355,7 @@ export function Builder({
       {optimiseOpen && (
         <OptimiseModal
           factionKey={roster.factionKey}
+          standardStatsNote={unitStats === "variant"}
           settings={optimiseSettings}
           onSettings={setOptimiseSettings}
           filteredCount={filteredCards.length}

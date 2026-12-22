@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFaction } from "../data/load";
 import type { FactionRoster } from "../domain/types";
+import { type UnitStatsChoice, applyUnitStats } from "../state/unitStats";
 
 export type RosterLoad =
   | { status: "loading" }
@@ -14,9 +15,11 @@ export type RosterLoad =
  *  the same requests, so nothing is fetched twice. A failed request is not cached: the
  *  next `ensure(key)` fetches again (a transient network failure must not break that
  *  army until a reload). The automatic plan loading skips a failed key until
- *  `retry(key)`, so a missing file can't loop; its `loads` entry shows the error. */
-export function usePlanRosters(factionKeys: readonly string[], enabled: boolean) {
-  const [loads, setLoads] = useState<ReadonlyMap<string, RosterLoad>>(() => new Map());
+ *  `retry(key)`, so a missing file can't loop; its `loads` entry shows the error.
+ *  `loads` shows the rosters under `unitStats`; the cache and `ensure` keep them as loaded
+ *  (the optimiser does not read the stats a variant changes). */
+export function usePlanRosters(factionKeys: readonly string[], enabled: boolean, unitStats: UnitStatsChoice = "standard") {
+  const [loaded, setLoads] = useState<ReadonlyMap<string, RosterLoad>>(() => new Map());
   const requests = useRef(new Map<string, Promise<FactionRoster>>());
   const failed = useRef(new Set<string>());
 
@@ -57,6 +60,16 @@ export function usePlanRosters(factionKeys: readonly string[], enabled: boolean)
       if (!requests.current.has(key) && !failed.current.has(key)) ensure(key).catch(() => undefined);
     }
   }, [enabled, keysSignature, ensure]);
+
+  const loads = useMemo(() => {
+    if (unitStats === "standard") return loaded;
+    return new Map(
+      [...loaded].map(([key, load]): [string, RosterLoad] => [
+        key,
+        load.status === "ready" ? { status: "ready", roster: applyUnitStats(load.roster, unitStats) } : load,
+      ]),
+    );
+  }, [loaded, unitStats]);
 
   return { loads, retry, ensure };
 }

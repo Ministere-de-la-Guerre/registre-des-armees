@@ -118,6 +118,21 @@ class OptimiserDataTests(unittest.TestCase):
                                                  "formationDiscount": 5.521}})
 
 
+class UnitStatsVariantTests(unittest.TestCase):
+    def test_absent_file_means_no_variant(self) -> None:
+        self.assertIsNone(web.load_unit_stats_variant(Path("no-such-dir") / "current.json"))
+
+    def test_attaches_to_every_card_of_a_unit(self) -> None:
+        by_faction = {"a": [{"unitKey": "u1"}, {"unitKey": "u2"}], "b": [{"unitKey": "u1"}]}
+        errors: list[str] = []
+        attached = web.attach_unit_stats_variant(by_faction, {"units": {"u1": [30, 50], "ghost": [1, 1]}}, errors)
+        self.assertEqual(attached, 2)
+        self.assertEqual(by_faction["a"][0]["variantStats"], {"accuracy": 30, "reloadSkill": 50})
+        self.assertEqual(by_faction["b"][0]["variantStats"], {"accuracy": 30, "reloadSkill": 50})
+        self.assertNotIn("variantStats", by_faction["a"][1])
+        self.assertEqual(errors, ["unit stats variant for unknown unit ghost"])
+
+
 class OutputTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

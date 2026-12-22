@@ -28,6 +28,12 @@ export interface UnitStats {
   chargeBonus: number | null;
 }
 
+/** The only stats an alternative unit-stats variant changes. */
+export interface VariantStats {
+  accuracy: number;
+  reloadSkill: number;
+}
+
 export interface UnitAbilities {
   canFormSquare: boolean;
   hasStamina: boolean;
@@ -111,6 +117,9 @@ export interface UnitCard {
   commandStarStrip: string | null;
   guerrillaBadge: string | null;
   stats: UnitStats;
+  /** Accuracy and reload under the dataset's alternative unit stats (CorpsIndex.unitStatsVariant);
+   *  null/absent when that variant leaves this card unchanged. Applied by state/unitStats.ts. */
+  variantStats?: VariantStats | null;
   abilities: UnitAbilities;
   /** The in-app optimiser's normative value of this card in gold, per value mode (units and
    *  combat generals; absent for staff generals, which it values from their stars, and for
@@ -200,9 +209,17 @@ export interface CorpsSide {
   theatres: CorpsTheatre[];
 }
 
+/** An alternative set of unit stats shipped inside the faction files. */
+export interface UnitStatsVariant {
+  id: string;
+  label: string;
+}
+
 export interface CorpsIndex {
   schemaVersion: number;
   sides: CorpsSide[];
+  /** Null/absent when the dataset carries only the standard stats. */
+  unitStatsVariant?: UnitStatsVariant | null;
 }
 
 export const SIDE_LABELS: Record<string, string> = {

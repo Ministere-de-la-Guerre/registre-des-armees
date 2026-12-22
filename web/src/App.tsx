@@ -10,6 +10,7 @@ import { ReplayScreen } from "./components/ReplayScreen";
 import { UpdateToast } from "./components/UpdateToast";
 import { UsageNotice } from "./components/UsageNotice";
 import { usePlanRosters } from "./components/usePlanRosters";
+import { useActiveUnitStats } from "./state/unitStats";
 import { markNoticeSeen, shouldShowNotice } from "./analytics";
 import { loadCorpsIndex, loadFaction } from "./data/load";
 import { applyUpdate, isWebTarget, registerPwa } from "./pwa";
@@ -34,6 +35,11 @@ function AppBody() {
   const [roster, setRoster] = useState<FactionRoster | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingRoster, setLoadingRoster] = useState(false);
+  // Standard or alternative unit stats. State above and below keeps rosters as loaded;
+  // whatever shows them applies this.
+  const unitStats = useActiveUnitStats(index);
+  const unitStatsVariant = index?.unitStatsVariant ?? null;
+  const unitStatsBadge = unitStats === "variant" ? unitStatsVariant?.label : undefined;
   // Corps-selection state persists across builder visits (scroll + filters).
   const [corpsUi, setCorpsUi] = useState<CorpsUiState>({ search: "", side: "all", acOnly: false, towOnly: false });
   const corpsScroll = useRef(0);
@@ -127,7 +133,7 @@ function AppBody() {
     for (const slot of currentPlan.plan.slots) if (slot.build) keys.add(slot.build.factionKey);
     return [...keys];
   }, [currentPlan.plan.slots]);
-  const planRosters = usePlanRosters(planFactionKeys, screen === "planner" && !selected);
+  const planRosters = usePlanRosters(planFactionKeys, screen === "planner" && !selected, unitStats);
 
   // Bumped per openCorps/back so a slow load that finishes after the user has
   // moved on (Back, or Retry) can't install a roster for the wrong corps.
@@ -198,12 +204,23 @@ function AppBody() {
           onClick={() => setChromeCollapsed((c) => !c)}
         >
           {chromeCollapsed ? "▾ Controls" : "▴ Hide"}
+          {/* The top bar, and its badge, are hidden while collapsed. */}
+          {collapsed && unitStatsBadge ? ` · ${unitStatsBadge}` : ""}
         </button>
       )}
       <div className="topbar">
         <span className="brand">⚜ Registre des Armées</span>
         <span className="topbar-sub" style={{ fontSize: 12, opacity: 0.8 }}>NTW3 Army Builder</span>
         <span className="spacer" />
+        {unitStatsBadge && (
+          <button
+            className="unit-stats-badge"
+            onClick={() => setShowSettings(true)}
+            title={`Accuracy and reload show the ${unitStatsBadge} values. Change it in Settings.`}
+          >
+            {unitStatsBadge}
+          </button>
+        )}
         {selected && <span style={{ fontSize: 12, opacity: 0.85 }}>{selected.name}</span>}
         {!selected && screen === "corps" && (
           <>
@@ -257,6 +274,7 @@ function AppBody() {
           corpsIndex={index}
           session={replaySession}
           onSessionChange={setReplaySession}
+          unitStats={unitStats}
           onBack={() => setScreen("corps")}
           onOpenInBuilder={openFromReplay}
           planIsEmpty={isPlanEmpty(currentPlan.plan)}
@@ -301,6 +319,7 @@ function AppBody() {
       {selected && roster && (
         <Builder
           roster={roster}
+          unitStats={unitStats}
           postFlag={selected.postSelectionFlag ?? selected.flag}
           onBack={back}
           initialSaved={pendingSaved}
@@ -313,7 +332,7 @@ function AppBody() {
         />
       )}
 
-      {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsPanel unitStatsVariant={unitStatsVariant} onClose={() => setShowSettings(false)} />}
       {showOffline && (
         <OfflinePanel
           onClose={() => setShowOffline(false)}

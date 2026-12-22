@@ -5,6 +5,8 @@ import { isTowFactionKey } from "../domain/tow";
 import { isArmyCorpsKey } from "../state/acOptimiser";
 import { type OptimiseSettings, type OptimiseSummary, allowedModes, normaliseMode } from "../state/optimiser";
 
+export const STANDARD_STATS_NOTE = "Unit values are based on the standard 9.6.1 stats.";
+
 /** Shown under Quantity and Quality (here and in SuggestTeamModal): the names are only labels for
  *  how unit sizes are valued, not targets the optimiser aims for (the user's request). */
 export const MODE_NAME_NOTE = "Quantity and Quality are just names for how unit sizes are valued: a Quantity build "
@@ -48,8 +50,11 @@ export function OptimiseModal({
   onOptimise,
   onUndo,
   onClose,
+  standardStatsNote = false,
 }: {
   factionKey: string;
+  /** Alternative unit stats are being shown, which the card values do not reflect. */
+  standardStatsNote?: boolean;
   settings: OptimiseSettings;
   onSettings: (next: OptimiseSettings) => void;
   /** Cards that pass the roster filters (what "Only filtered units" restricts to). */
@@ -141,6 +146,7 @@ export function OptimiseModal({
             </div>
             <span className="opt-hint">{MODES[mode].hint}</span>
             {mode !== "formationDiscount" && <span className="opt-hint">{MODE_NAME_NOTE}</span>}
+            {standardStatsNote && mode !== "formationDiscount" && <span className="opt-hint">{STANDARD_STATS_NOTE}</span>}
           </div>
 
           <div className="opt-field">

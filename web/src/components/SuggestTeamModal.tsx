@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CorpsEntry, CorpsIndex, FactionRoster, OptimiserMode } from "../domain/types";
 import { type TeamKey, teamAnchor } from "../domain/teamRule";
 import { MAX_TOTAL_UNIT_CARDS } from "../rules/rules";
-import { MODE_NAME_NOTE } from "./OptimiseModal";
+import { MODE_NAME_NOTE, STANDARD_STATS_NOTE } from "./OptimiseModal";
 import { DEFAULT_OPTIMISE_SETTINGS } from "../state/optimiser";
 import { type Plan, type TeamPlaceholder, applySuggestedTeam } from "../state/plan";
 import { corpsPoints } from "../state/planSummary";
 import type { SavedBuild } from "../state/saves";
 import { SolveCancelled, cancelSolves, workerSolver } from "../state/solveLp";
 import { type ArmyResult, cachedArmy, liveArmyResults } from "../state/teamBuild";
+import { useActiveUnitStats } from "../state/unitStats";
 import {
   type SuggestedTeam,
   type TeamCandidate,
@@ -92,6 +93,7 @@ export function SuggestTeamModal({
   const [allowNoStaff, setAllowNoStaff] = useState(false);
   const [singleRoll, setSingleRoll] = useState(true);
   const [repeats, setRepeats] = useState(false);
+  const standardStatsNote = useActiveUnitStats(corpsIndex) === "variant" && valueMode !== "formationDiscount";
   const base = { maxCards, allowNoStaff, singleRoll };
   const keptWithUnits = kept.filter((k) => k.build.instances.length > 0 || k.build.staffSlotUnitKey);
   const live = needsLiveValues(base, keptWithUnits.length);
@@ -274,6 +276,7 @@ export function SuggestTeamModal({
               </span>
             </div>
             <span className="opt-hint">{valueMode === "formationDiscount" ? FORMATION_SCORE_NOTE : MODE_NAME_NOTE}</span>
+            {standardStatsNote && <span className="opt-hint">{STANDARD_STATS_NOTE}</span>}
           </div>
 
           <details className="opt-field">

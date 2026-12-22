@@ -5,6 +5,8 @@ reads the existing source-of-truth files in the repository root:
 
   - data/generated/ntw3_army_builder_units.csv   (all allowed unit + army-corps combinations)
   - data/generated/army_corps_catalog.json       (theatre-grouped corps index with flags)
+  - data/unit_stats_variants/current.json        (optional: a second accuracy / reload skill for
+                                                  some units, from tools/build_unit_stats_variant.py)
   - data/generated/ntw3_optimiser_values.csv + ntw3_optimiser_params.json
                                                  (optional: the in-app optimiser's card values and
                                                   parameters, from analysis/export_optimiser_values.py)
@@ -59,7 +61,9 @@ except ImportError:  # pragma: no cover - environment guard
 #    best-build value per mode, for the planner's team suggestion).
 # 4: Army Corps `bestBuildValue` may also carry `formationDiscount`, the team score of
 #    "Formation discount only" (face / 10 000 × corps number; analysis/team_search.py).
-SCHEMA_VERSION = 4
+# 5: optional unit stats variant — `variantStats` on the cards it changes and
+#    `unitStatsVariant` ({id, label}) in corps-index.json.
+SCHEMA_VERSION = 5
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GENERATED_DATA = PROJECT_ROOT / "data" / "generated"
@@ -69,6 +73,7 @@ WEB_PUBLIC = PROJECT_ROOT / "web" / "public"
 OUT_DATA = WEB_PUBLIC / "data"
 OUT_ASSETS = WEB_PUBLIC / "assets"
 PICK_RATES_SRC = PROJECT_ROOT / "data" / "pick_rates"
+UNIT_STATS_VARIANT_JSON = PROJECT_ROOT / "data" / "unit_stats_variants" / "current.json"
 OPTIMISER_VALUES_CSV = GENERATED_DATA / "ntw3_optimiser_values.csv"
 OPTIMISER_PARAMS_JSON = GENERATED_DATA / "ntw3_optimiser_params.json"
 OPTIMISER_ARMY_VALUES_CSV = GENERATED_DATA / "ntw3_optimiser_army_values.csv"
@@ -428,6 +433,32 @@ def attach_optimiser_values(by_faction: dict[str, list[dict]], values, errors: l
     return valued
 
 
+def load_unit_stats_variant(path: Path):
+    """The optional second set of unit stats, or None when the file is absent."""
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def attach_unit_stats_variant(by_faction: dict[str, list[dict]], variant: dict, errors: list[str]) -> int:
+    """Put `variantStats` on every card of a changed unit; return how many got it.
+
+    A unit key matching no card is a validation error: the file is out of step."""
+    units = variant["units"]
+    seen: set[str] = set()
+    attached = 0
+    for cards in by_faction.values():
+        for c in cards:
+            values = units.get(c["unitKey"])
+            if values is not None:
+                accuracy, reload_skill = values
+                c["variantStats"] = {"accuracy": accuracy, "reloadSkill": reload_skill}
+                seen.add(c["unitKey"])
+                attached += 1
+    errors += [f"unit stats variant for unknown unit {k}" for k in sorted(set(units) - seen)]
+    return attached
+
+
 def fatal(message: str) -> int:
     print(f"ERROR: {message}", file=sys.stderr)
     return 1
@@ -499,6 +530,10 @@ def main() -> int:
                 continue
             optimiser_blocks[faction_key] = block
     army_values = load_army_values(OPTIMISER_ARMY_VALUES_CSV)
+
+    # 2c. Unit stats variant (optional): the app swaps these in when the setting is on.
+    variant = load_unit_stats_variant(UNIT_STATS_VARIANT_JSON)
+    variant_cards = attach_unit_stats_variant(by_faction, variant, errors) if variant else 0
 
     # 3. Write one roster file per faction.
     for faction_key, cards in by_faction.items():
@@ -585,10 +620,10 @@ def main() -> int:
     unrostered = sorted(indexed - set(by_faction))
     unindexed = sorted(set(by_faction) - indexed)
 
-    write_data_file(
-        OUT_DATA / "corps-index.json",
-        {"schemaVersion": SCHEMA_VERSION, "sides": index_sides}, cached_data,
-    )
+    index = {"schemaVersion": SCHEMA_VERSION, "sides": index_sides}
+    if variant:
+        index["unitStatsVariant"] = {"id": variant["id"], "label": variant["label"]}
+    write_data_file(OUT_DATA / "corps-index.json", index, cached_data)
 
     # 4. Copy shared UI assets (command-star strips + the guerrilla badge).
     for n in range(1, 10):
@@ -646,6 +681,8 @@ def main() -> int:
         f"optimiser_factions_ac={sum(1 for f in optimiser_blocks if optimiser_pool(f) == 'ac')}",
         f"optimiser_army_values={len(army_values)}",
         f"optimiser_cards={sum(1 for cs in by_faction.values() for c in cs if 'optimiserValue' in c)}",
+        f"unit_stats_variant={variant['id'] if variant else 'none'}",
+        f"unit_stats_variant_cards={variant_cards}",
         f"stale_files_pruned={pruned}",
         f"indexed_corps_without_roster={len(unrostered)}",
         f"rosters_not_in_index={len(unindexed)}",
